@@ -252,8 +252,8 @@ test.describe("Billy, tools", () => {
     const [run] = await app.waitForCall("run_flow");
     expect(run.args).toMatchObject({ filePath: `${WS}/auth/login.yaml` });
     await expect(page.getByRole("button", { name: /^Stop$/ }).first()).toBeVisible();
-    for (const line of FAILING_RUN) await app.emit("runner:stdout", line);
-    await app.emit("runner:exit", { pid: 4242, code: 1 });
+    for (const line of FAILING_RUN) await app.runnerLine(line);
+    await app.runnerExit(1);
 
     await expect(page.getByText("The Welcome assertion fails.")).toBeVisible();
     await expect(

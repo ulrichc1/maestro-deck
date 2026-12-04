@@ -26,6 +26,13 @@ function currentDevice(): RunReport["device"] {
   return d ? { platform: d.platform, name: d.model } : null;
 }
 
+/** The ids the run's `runner:*` events carry. A cloud run has none. */
+function runnerIds(runId: string | null): { runId?: string; deviceId?: string } {
+  if (useCloudTargetStore.getState().target) return {};
+  const serial = useDeviceStore.getState().current?.serial;
+  return { ...(runId ? { runId } : {}), ...(serial ? { deviceId: serial } : {}) };
+}
+
 // "Run" on an unsaved buffer and "Run from here" execute this temp copy of the
 // open flow (MainView), so the open flow's name still applies.
 const TEMP_FLOW = "maestro-deck-flow.yaml";
@@ -46,6 +53,7 @@ function flowTitle(target: string | undefined): string {
 export function startRunReportTracking(): () => void {
   let startedAt = 0;
   let device: RunReport["device"] = null;
+  let ids: ReturnType<typeof runnerIds> = {};
   // Runs that ended so far; a report whose branch lookup resolves after a
   // newer run ended is stale and dropped.
   let ended = 0;
@@ -54,6 +62,7 @@ export function startRunReportTracking(): () => void {
     if (s.starting && !prev.starting) {
       startedAt = Date.now();
       device = currentDevice();
+      ids = runnerIds(s.runId);
       useRunReportStore.getState().begin();
       return;
     }
@@ -63,6 +72,7 @@ export function startRunReportTracking(): () => void {
     const run = ++ended;
     const began = startedAt;
     const ranOn = device;
+    const ranWith = ids;
     const kind = s.runTarget?.kind ?? "flow";
     const folder = useWorkspaceStore.getState().folderPath;
     const title =
@@ -93,6 +103,7 @@ export function startRunReportTracking(): () => void {
             stopRequested,
             project: { name: folder ? baseName(folder) : title, branch: b },
             device: ranOn,
+            ...ranWith,
           },
           steps,
           flows,

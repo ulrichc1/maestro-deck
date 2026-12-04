@@ -36,6 +36,10 @@ interface RunState {
   running: boolean;
   /** Optimistic state between the Run click and the runner PID coming back. */
   starting: boolean;
+  /** Id of the run this window follows, picked on the Run click and passed
+   *  to `run_flow`: `runner:*` events carrying another id are not ours. Kept
+   *  after the run ends, for its report. */
+  runId: string | null;
   pid: number | null;
   exitCode: number | null;
   stopRequested: boolean;
@@ -235,6 +239,7 @@ function applyStepEvent(
 export const useRunStore = create<RunState>((set, get) => ({
   running: false,
   starting: false,
+  runId: null,
   pid: null,
   exitCode: null,
   stopRequested: false,
@@ -251,7 +256,14 @@ export const useRunStore = create<RunState>((set, get) => ({
   // logs here — the earliest point — so early runner stdout isn't dropped.
   setStarting: () => {
     dropQueued();
-    set({ starting: true, exitCode: null, stopRequested: false, logs: [], truncatedCount: 0 });
+    set({
+      starting: true,
+      runId: crypto.randomUUID(),
+      exitCode: null,
+      stopRequested: false,
+      logs: [],
+      truncatedCount: 0,
+    });
   },
   startFailed: () => set({ starting: false }),
   setRunning: (pid) =>
@@ -360,3 +372,10 @@ export const useRunStore = create<RunState>((set, get) => ({
   applyEvent: (e) => set((state) => applyStepEvent(state, e) ?? state),
   resetSteps: () => set({ steps: [], pendingErrorIdx: null }),
 }));
+
+/** True when a `runner:*` event belongs to the run this window follows. Every
+ *  event names its run, so another run live at the same time — or the tail of
+ *  a previous one — never reaches this run's console, steps or report. */
+export function isCurrentRun(runId: string): boolean {
+  return runId === useRunStore.getState().runId;
+}

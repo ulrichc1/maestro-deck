@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/ipc", () => ({ ipc: { workspaceGitBranch: vi.fn(async () => "main") } }));
 
 import { ipc } from "@/lib/ipc";
+import { useCloudTargetStore } from "@/stores/cloudTargetStore";
 import { useDeviceStore } from "@/stores/deviceStore";
 import { useFlowStore } from "@/stores/flowStore";
 import { useRunReportStore } from "@/stores/runReportStore";
@@ -59,6 +60,26 @@ describe("startRunReportTracking", () => {
     expect(r.project).toEqual({ name: "shop", branch: "main" });
     expect(r.device).toEqual({ platform: "android", name: "Pixel 8" });
     expect(r.status).toBe("passed");
+  });
+
+  it("tags the report with the run's id and device serial", async () => {
+    await runAll(["[Passed] a (1s)"], 0);
+    const r = useRunReportStore.getState().last!;
+    expect(r.runId).toBe(useRunStore.getState().runId);
+    expect(r.runId).toBeTruthy();
+    expect(r.deviceId).toBe("x");
+  });
+
+  it("gives a cloud run's report no runner ids", async () => {
+    useCloudTargetStore.setState({ target: "android" });
+    try {
+      await runAll(["[Passed] a (1s)"], 0);
+    } finally {
+      useCloudTargetStore.setState({ target: null });
+    }
+    const r = useRunReportStore.getState().last!;
+    expect(r.runId).toBeUndefined();
+    expect(r.deviceId).toBeUndefined();
   });
 
   it("resets the collected flows when the next run starts", async () => {

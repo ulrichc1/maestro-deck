@@ -20,7 +20,7 @@ async function startRun(app: App) {
 }
 
 async function stream(app: App, lines: string[]) {
-  for (const line of lines) await app.emit("runner:stdout", line);
+  for (const line of lines) await app.runnerLine(line);
 }
 
 const console$ = (app: App) => app.page.locator("section").filter({ hasText: "Console" }).last();
@@ -37,7 +37,7 @@ test.describe("running a flow", () => {
     await expect(page.getByRole("button", { name: /^Stop$/ })).toBeVisible();
 
     await stream(app, PASSING_RUN);
-    await app.emit("runner:exit", { pid: 4242, code: 0 });
+    await app.runnerExit(0);
 
     await expect(page.getByText("Test passed")).toBeVisible();
     await expect(page.getByText("4 steps in", { exact: false })).toBeVisible();
@@ -50,7 +50,7 @@ test.describe("running a flow", () => {
     await app.launch(connected);
     await startRun(app);
     await stream(app, FAILING_RUN);
-    await app.emit("runner:exit", { pid: 4242, code: 1 });
+    await app.runnerExit(1);
 
     await expect(page.getByText("Test failed")).toBeVisible();
     await expect(page.getByText("at step 4")).toBeVisible();
@@ -76,7 +76,7 @@ test.describe("running a flow", () => {
     await page.getByRole("button", { name: /^Stop$/ }).click();
     const [stop] = await app.waitForCall("stop_flow");
     expect(stop.args).toEqual({ pid: 4242 });
-    await app.emit("runner:exit", { pid: 4242, code: null });
+    await app.runnerExit(null);
     await expect(page.getByText("Test stopped")).toBeVisible();
     await expect(page.getByText("Flow stopped")).toBeVisible();
   });
@@ -86,14 +86,34 @@ test.describe("running a flow", () => {
     await startRun(app);
     await page.getByRole("button", { name: "Technical" }).click();
     await stream(app, PASSING_RUN);
-    await app.emit("runner:stderr", "warning: device is slow");
-    await app.emit("runner:exit", { pid: 4242, code: 0 });
+    await app.runnerLine("warning: device is slow", "stderr");
+    await app.runnerExit(0);
     await expect(page.getByText("[runner started pid 4242", { exact: false })).toBeVisible();
     await expect(page.getByText('Tap on "Login"... COMPLETED')).toBeVisible();
     await expect(page.getByText("warning: device is slow").locator("..")).toHaveClass(
       /text-destructive/,
     );
     await expect(page.getByText("[runner exited with code 0]")).toBeVisible();
+  });
+
+  test("another run's output stays out of the followed run", async ({ app, page }) => {
+    await app.launch(connected);
+    await startRun(app);
+    const [call] = await app.calls("run_flow");
+    const { runId } = call.args as { runId: string };
+    expect(runId).toBeTruthy();
+    await page.getByRole("button", { name: "Technical" }).click();
+    // A second run live at the same time, on another device.
+    const other = { runId: "other-run", deviceId: "R5CT", pid: 5151 };
+    await app.runnerLine('Tap on "Login"... COMPLETED');
+    await app.emit("runner:stdout", { ...other, line: "line of the other run" });
+    await app.emit("runner:exit", { ...other, code: 1 });
+    await expect(page.getByText('Tap on "Login"... COMPLETED')).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Stop$/ })).toBeVisible();
+    await expect(page.getByText("line of the other run")).toHaveCount(0);
+    await app.runnerExit(0);
+    await expect(page.getByText("[runner exited with code 0]")).toBeVisible();
+    await expect(page.getByText("[runner exited with code 1]")).toHaveCount(0);
   });
 
   test("a start failure resets the toolbar and reports it", async ({ app, page }) => {

@@ -74,8 +74,23 @@ export type MaestroAction =
   | { kind: "pressKey"; key: string }
   | { kind: "waitForAnimationToEnd" };
 
-export interface RunnerExitPayload {
-  code: number;
+/** Every `runner:*` event names its run and device, so the output of runs
+ *  live at the same time stays apart. */
+export interface RunnerIds {
+  /** The id given to `run_flow` (or one the backend generated). */
+  runId: string;
+  /** Serial of the device the run targets. */
+  deviceId: string;
+}
+
+export interface RunnerLinePayload extends RunnerIds {
+  pid: number;
+  line: string;
+}
+
+export interface RunnerExitPayload extends RunnerIds {
+  pid: number;
+  code: number | null;
 }
 
 export type WorkspaceNode =

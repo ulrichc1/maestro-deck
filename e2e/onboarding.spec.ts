@@ -42,7 +42,7 @@ test.describe("hands-on walkthrough", () => {
     const [run] = await app.waitForCall("run_flow");
     expect(run.args).toMatchObject({ filePath: SAMPLE });
     await expect(walkthrough(app).getByText("Running…")).toBeVisible();
-    await app.emit("runner:exit", { pid: 4242, code: 0 });
+    await app.runnerExit(0);
 
     await expect(page.getByText("That was it.")).toBeVisible();
     await page.getByRole("button", { name: "Done" }).click();
@@ -59,8 +59,8 @@ test.describe("hands-on walkthrough", () => {
     await page.getByRole("button", { name: "Create onboarding.yaml" }).click();
     await page.getByRole("button", { name: /^Run$/ }).click();
     await app.waitForCall("run_flow");
-    for (const line of FAILING_RUN) await app.emit("runner:stdout", line);
-    await app.emit("runner:exit", { pid: 4242, code: 1 });
+    for (const line of FAILING_RUN) await app.runnerLine(line);
+    await app.runnerExit(1);
     await expect(page.getByText("It did not pass — and that is worth seeing too")).toBeVisible();
     await page.getByRole("button", { name: "Close and take a look" }).click();
     await expect(walkthrough(app)).toHaveCount(0);

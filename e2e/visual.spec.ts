@@ -59,8 +59,8 @@ async function finishedRun(app: App, lines: string[], code: number) {
   await expect(app.page.locator(".cm-content")).toContainText("Welcome");
   await app.page.getByRole("button", { name: /^Run$/ }).click();
   await app.waitForCall("run_flow");
-  for (const line of lines) await app.emit("runner:stdout", line);
-  await app.emit("runner:exit", { pid: 4242, code });
+  for (const line of lines) await app.runnerLine(line);
+  await app.runnerExit(code);
   await expect(
     app.page
       .getByText(`[runner exited with code ${code}]`)

@@ -78,7 +78,12 @@ export const tools = [
           store.initSteps(parseFlow(content).steps);
         }
         useRunStore.getState().setRunTarget({ path: abs, kind: "flow" });
-        pid = await ipc.runFlow(abs, input.appId ?? useSettingsStore.getState().appId);
+        pid = await ipc.runFlow(
+          abs,
+          input.appId ?? useSettingsStore.getState().appId,
+          undefined,
+          useRunStore.getState().runId,
+        );
         useRunStore.getState().setRunning(pid);
         useRunStore.getState().appendLog("system", `[runner started pid ${pid} · ${abs} (Billy)]`);
       } catch (err) {

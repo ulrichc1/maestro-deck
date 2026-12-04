@@ -6,7 +6,9 @@
  * loads (`page.addInitScript`). The real frontend runs unchanged; every IPC
  * call lands here, answered from the test's `Scenario`, and is recorded so a
  * test can assert what the app asked the backend to do. Events (runner output,
- * frames, quit requests…) are pushed with `window.__e2e.emit`.
+ * frames, quit requests…) are pushed with `window.__e2e.emit`; runner events of
+ * the last `run_flow`, tagged with its ids, with `__e2e.runnerLine` and
+ * `__e2e.runnerExit`.
  *
  * Playwright serialises `installTauriMock` into the page, so it must not close
  * over anything outside its own body.
@@ -74,7 +76,14 @@ export function installTauriMock(scenario: Scenario): void {
     callbacks: new Map<number, (data: unknown) => void>(),
     nextCallback: 1,
     nextEventId: 1,
+    /** Serial passed to the last `connect_device`. */
+    connected: null as string | null,
+    /** Ids the backend tags the last `run_flow`'s runner events with. */
+    run: null as { runId: string; deviceId: string } | null,
   };
+
+  /** The mock's runner pid, as `run_flow` returns it. */
+  const RUN_PID = 4242;
 
   if (scenario.storage) {
     for (const [k, v] of Object.entries(scenario.storage)) {
@@ -217,6 +226,7 @@ export function installTauriMock(scenario: Scenario): void {
       case "connect_device": {
         const d = (state.devices as Array<{ serial: string }>).find((x) => x.serial === a.serial);
         if (!d) throw new Error(`device ${a.serial} not found`);
+        state.connected = d.serial;
         return d;
       }
       case "environment_status":
@@ -228,7 +238,7 @@ export function installTauriMock(scenario: Scenario): void {
         return listDir(a.path as string);
       }
       case "run_flow":
-        return 4242;
+        return RUN_PID;
       case "cloud_api_request": {
         const reply = state.cloudApi[`${a.method} ${a.path}`];
         if (!reply) return { status: 404, body: '{"error":"not_found","message":"no such route"}' };
@@ -304,6 +314,14 @@ export function installTauriMock(scenario: Scenario): void {
             : args,
       });
     }
+    if (cmd === "run_flow") {
+      // Like the backend: the app's run id, or one made up when it sent none.
+      const device = (state.devices as Array<{ serial?: string }>)[0]?.serial;
+      state.run = {
+        runId: (a.runId as string | null) ?? `run-${state.calls.length}`,
+        deviceId: state.connected ?? device ?? "unknown",
+      };
+    }
     if (state.deferred.has(cmd)) {
       return new Promise((resolve, reject) => {
         const list = state.pending.get(cmd) ?? [];
@@ -353,6 +371,12 @@ export function installTauriMock(scenario: Scenario): void {
   };
   w.__e2e = {
     emit,
+    runnerLine(line: string, stream: "stdout" | "stderr" = "stdout") {
+      emit(`runner:${stream}`, { ...state.run, pid: RUN_PID, line });
+    },
+    runnerExit(code: number | null) {
+      emit("runner:exit", { ...state.run, pid: RUN_PID, code });
+    },
     settle(cmd: string, value: unknown, error?: string) {
       for (const p of state.pending.get(cmd) ?? []) {
         if (error !== undefined) p.reject(new Error(error));

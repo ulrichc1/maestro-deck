@@ -12,6 +12,11 @@ export interface ReportItem {
 
 export interface RunReport {
   id: string;
+  /** The run's id in its `runner:*` events, for a report spanning devices.
+   *  Absent for a cloud run, which has no runner events. */
+  runId?: string;
+  /** Serial of the device the run targeted; absent for a cloud run. */
+  deviceId?: string;
   kind: "flow" | "all";
   status: "passed" | "failed" | "stopped";
   title: string;
@@ -33,4 +38,6 @@ export interface ReportContext {
   stopRequested: boolean;
   project: RunReport["project"];
   device: RunReport["device"];
+  runId?: string;
+  deviceId?: string;
 }

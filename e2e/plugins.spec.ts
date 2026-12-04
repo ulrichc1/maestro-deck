@@ -439,9 +439,9 @@ test.describe("plugin panel and bridge", () => {
 
     await page.getByRole("button", { name: /^Run$/ }).click();
     await app.waitForCall("run_flow");
-    await app.emit("runner:stdout", " > Flow Login");
-    await app.emit("runner:stdout", 'Launch app "com.example.app"... COMPLETED');
-    await app.emit("runner:exit", { pid: 4242, code: 0 });
+    await app.runnerLine(" > Flow Login");
+    await app.runnerLine('Launch app "com.example.app"... COMPLETED');
+    await app.runnerExit(0);
     await expect
       .poll(() =>
         frame.evaluate(() =>

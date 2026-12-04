@@ -972,6 +972,7 @@ pub async fn run_flow(
     file_path: String,
     app_id: Option<String>,
     workspace_root: Option<String>,
+    run_id: Option<String>,
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> AppResult<u32> {
@@ -980,6 +981,13 @@ pub async fn run_flow(
         .read()
         .clone()
         .ok_or(AppError::NoDevice)?;
+    // Tags every `runner:*` event of this run (see `runner::RunIds`).
+    let ids = runner::RunIds {
+        run_id: run_id
+            .filter(|id| !id.trim().is_empty())
+            .unwrap_or_else(runner::new_run_id),
+        device_id: device.serial.clone(),
+    };
     if let Some(session) = crate::farm::active(state.inner()).await {
         let target = std::path::Path::new(&file_path);
         let bundle = crate::farm::bundle::collect(
@@ -995,7 +1003,7 @@ pub async fn run_flow(
         } else {
             target.parent().map(|p| p.to_path_buf()).unwrap_or_default()
         };
-        let (pid, kill_rx) = runner::register_remote_runner().await;
+        let (pid, kill_rx) = runner::register_remote_runner(ids).await;
         if let Err(e) = session.run(bundle, env, flow_dir, pid).await {
             runner::unregister_runner(pid).await;
             return Err(e);
@@ -1047,7 +1055,7 @@ pub async fn run_flow(
                 })
                 .or(Some((device.screen_width, device.screen_height)))
         };
-        let spawned = runner::spawn_web_runner(app, &file_path, app_id, screen_size).await;
+        let spawned = runner::spawn_web_runner(app, ids, &file_path, app_id, screen_size).await;
         if spawned.is_err() {
             state
                 .web_run_active
@@ -1079,6 +1087,7 @@ pub async fn run_flow(
             }
             return runner::spawn_ios_device_runner(
                 app,
+                ids,
                 &device.serial,
                 &file_path,
                 crate::ios_session::PHYSICAL_BRIDGE_PORT,
@@ -1102,7 +1111,7 @@ pub async fn run_flow(
         state
             .ios_sim_run_active
             .store(true, std::sync::atomic::Ordering::SeqCst);
-        let spawned = runner::spawn_ios_runner(app, &device.serial, &file_path, app_id).await;
+        let spawned = runner::spawn_ios_runner(app, ids, &device.serial, &file_path, app_id).await;
         if spawned.is_err() {
             state
                 .ios_sim_run_active
@@ -1129,7 +1138,7 @@ pub async fn run_flow(
     // Since maestro 2.5, `maestro test` uses an adb-socket
     // (AdbSocketFactory) instead of a host TCP forward, so it cohabits
     // peacefully with our running driver keeper. No cleanup needed.
-    runner::spawn_runner(app, &serial, &file_path, app_id, None).await
+    runner::spawn_runner(app, ids, &serial, &file_path, app_id, None).await
 }
 
 #[tauri::command]

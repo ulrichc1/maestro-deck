@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 
 import { afterEach, describe, it, expect, beforeEach, vi } from "vitest";
-import { useRunStore } from "./runStore";
+import { isCurrentRun, useRunStore } from "./runStore";
 import type { Step } from "@/lib/flowAst";
 
 const mkSteps = (): Step[] => [
@@ -496,5 +496,40 @@ describe("ingestLine no-ops", () => {
     ingest('Tap on "Login"... COMPLETED');
     unsub();
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe("run ids", () => {
+  it("picks a fresh run id on every start and keeps it after the run ends", () => {
+    const run = useRunStore.getState();
+    run.setStarting();
+    const first = useRunStore.getState().runId;
+    expect(first).toBeTruthy();
+    run.setRunning(1);
+    run.setStopped(0);
+    expect(useRunStore.getState().runId).toBe(first);
+    run.setStarting();
+    expect(useRunStore.getState().runId).not.toBe(first);
+  });
+
+  it("keeps another run's output out of the followed run", () => {
+    useRunStore.getState().setStarting();
+    const mine = useRunStore.getState().runId!;
+    // Two runs live at once, their lines interleaved as the backend emits them.
+    const stream = [
+      { runId: mine, line: "A-1" },
+      { runId: "other-run", line: "B-1" },
+      { runId: mine, line: "A-2" },
+      { runId: "other-run", line: "B-2" },
+    ];
+    const followed = stream.filter((e) => isCurrentRun(e.runId)).map((e) => e.line);
+    expect(followed).toEqual(["A-1", "A-2"]);
+  });
+
+  it("drops a previous run's late lines once the next run started", () => {
+    useRunStore.getState().setStarting();
+    const previous = useRunStore.getState().runId!;
+    useRunStore.getState().setStarting();
+    expect(isCurrentRun(previous)).toBe(false);
   });
 });

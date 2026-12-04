@@ -47,6 +47,15 @@ describe("parseSuiteLine", () => {
     });
   });
 
+  it("reads the suite line of any shard", () => {
+    expect(parseSuiteLine("[shard 12] [Failed] cart (2s) (boom)")).toEqual({
+      name: "cart",
+      status: "failed",
+      durationMs: 2000,
+      error: "boom",
+    });
+  });
+
   it("strips ANSI colours, shard prefix and the warning suffix", () => {
     const raw =
       "\u001b[36m[shard 2] \u001b[39m[Passed] settings (850ms)\u001b[33m (Warning)\u001b[39m";

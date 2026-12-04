@@ -33,7 +33,7 @@ import { useInspectorStore } from "@/stores/inspectorStore";
 import { useMetricsStore } from "@/stores/metricsStore";
 import { usePanelsStore } from "@/stores/panelsStore";
 import { useRunReportStore } from "@/stores/runReportStore";
-import { useRunStore } from "@/stores/runStore";
+import { isCurrentRun, useRunStore } from "@/stores/runStore";
 import { activeColorTheme, useSettingsStore } from "@/stores/settingsStore";
 import { useStreamStore } from "@/stores/streamStore";
 import { useTelemetryStore } from "@/stores/telemetryStore";
@@ -208,16 +208,20 @@ export default function App() {
     let cleanups: Array<() => void> = [];
     let cancelled = false;
     Promise.all([
-      events.onRunnerStdout((line) => {
+      events.onRunnerStdout(({ runId, line }) => {
+        if (!isCurrentRun(runId)) return;
         queueLog("stdout", line);
         ingestLine(line);
         useRunReportStore.getState().ingest(line);
       }),
-      events.onRunnerStderr((line) => {
+      events.onRunnerStderr(({ runId, line }) => {
+        if (!isCurrentRun(runId)) return;
         queueLog("stderr", line);
         useRunReportStore.getState().ingest(line);
       }),
-      events.onRunnerExit(({ code }) => handleRunnerExit(code)),
+      events.onRunnerExit(({ runId, code }) => {
+        if (isCurrentRun(runId)) handleRunnerExit(code);
+      }),
       events.onDeviceDisconnected(() => markDisconnected()),
       events.onWebStatus((p) => {
         if (p.stage === "error") toast.error("Web browser", p.message);

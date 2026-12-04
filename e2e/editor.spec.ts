@@ -38,10 +38,10 @@ test.describe("step menu", () => {
     );
     expect(await app.file(LOGIN)).toBe(LOGIN_FLOW);
 
-    await app.emit("runner:stdout", " > Flow Login");
-    await app.emit("runner:stdout", 'Input text "user@example.com"... COMPLETED');
-    await app.emit("runner:stdout", 'Assert that "Welcome" is visible... COMPLETED');
-    await app.emit("runner:exit", { pid: 4242, code: 0 });
+    await app.runnerLine(" > Flow Login");
+    await app.runnerLine('Input text "user@example.com"... COMPLETED');
+    await app.runnerLine('Assert that "Welcome" is visible... COMPLETED');
+    await app.runnerExit(0);
     await expect(page.getByText("Test passed")).toBeVisible();
     const done = page.locator(".cm-lineNumbers .cm-step-line-done");
     await expect(done).toHaveCount(2);
@@ -160,7 +160,7 @@ test.describe("macOS menu bar", () => {
     await app.emit("menu:action", "stop");
     const [stop] = await app.waitForCall("stop_flow");
     expect(stop.args).toEqual({ pid: 4242 });
-    await app.emit("runner:exit", { pid: 4242, code: null });
+    await app.runnerExit(null);
 
     await app.emit("menu:action", "save-as");
     await expect.poll(() => app.file("/elsewhere/menu.yaml")).toBe(LOGIN_FLOW);

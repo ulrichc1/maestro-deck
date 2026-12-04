@@ -42,6 +42,30 @@ export class App {
     );
   }
 
+  /** A line of the last run's output, tagged with its run and device ids. */
+  async runnerLine(line: string, stream: "stdout" | "stderr" = "stdout"): Promise<void> {
+    await this.page.evaluate(
+      ([l, s]) =>
+        (
+          window as unknown as {
+            __e2e: { runnerLine: (l: string, s: "stdout" | "stderr") => void };
+          }
+        ).__e2e.runnerLine(l, s),
+      [line, stream] as const,
+    );
+  }
+
+  /** The last run's `runner:exit`, tagged with its run and device ids. */
+  async runnerExit(code: number | null): Promise<void> {
+    await this.page.evaluate(
+      (c) =>
+        (
+          window as unknown as { __e2e: { runnerExit: (c: number | null) => void } }
+        ).__e2e.runnerExit(c),
+      code,
+    );
+  }
+
   /** IPC calls the app made, optionally for one command. */
   async calls(cmd?: string): Promise<RecordedCall[]> {
     return this.page.evaluate(

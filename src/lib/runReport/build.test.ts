@@ -100,6 +100,18 @@ describe("buildRunReport", () => {
     expect(r.status).toBe("passed");
   });
 
+  it("carries the run and device ids of the runner events", () => {
+    const r = buildRunReport(ctx({ runId: "run-a", deviceId: "emulator-5554" }), [step({})], []);
+    expect(r.runId).toBe("run-a");
+    expect(r.deviceId).toBe("emulator-5554");
+  });
+
+  it("leaves the ids out when the run had none (cloud)", () => {
+    const r = buildRunReport(ctx(), [step({})], []);
+    expect("runId" in r).toBe(false);
+    expect("deviceId" in r).toBe(false);
+  });
+
   it("keeps the steps when at least one was followed", () => {
     const r = buildRunReport(
       ctx(),

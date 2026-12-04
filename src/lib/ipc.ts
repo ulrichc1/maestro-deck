@@ -13,6 +13,7 @@ import type {
   MaestroAction,
   Platform,
   RunnerExitPayload,
+  RunnerLinePayload,
   Selector,
   UINode,
   WorkspaceNode,
@@ -129,11 +130,19 @@ export const ipc = {
   getDarkMode: () => call<boolean>("get_dark_mode"),
   // iOS-only: press the Home button to return to the home screen.
   iosPressHome: () => call<void>("ios_press_home"),
-  runFlow: (filePath: string, appId?: string, workspaceRoot?: string | null) =>
+  /** `runId` tags the run's `runner:*` events; the backend makes one up when
+   *  it is missing. */
+  runFlow: (
+    filePath: string,
+    appId?: string,
+    workspaceRoot?: string | null,
+    runId?: string | null,
+  ) =>
     call<number>("run_flow", {
       filePath,
       appId: appId?.trim() || null,
       workspaceRoot: workspaceRoot ?? null,
+      runId: runId ?? null,
     }),
   stopFlow: (pid: number) => call<void>("stop_flow", { pid }),
   launchAppOnDevice: (appId: string) => call<void>("launch_app", { appId }),
@@ -389,8 +398,8 @@ export const events = {
         data: toUint8Array(p.data),
       });
     }),
-  onRunnerStdout: (handler: (line: string) => void): Promise<UnlistenFn> =>
-    listen<string>("runner:stdout", (e) => handler(e.payload)),
+  onRunnerStdout: (handler: (payload: RunnerLinePayload) => void): Promise<UnlistenFn> =>
+    listen<RunnerLinePayload>("runner:stdout", (e) => handler(e.payload)),
   onEnvInstallOutput: (handler: (p: { id: string; line: string }) => void) =>
     listen<{ id: string; line: string }>("env:install:output", (e) => handler(e.payload)),
   onEnvInstallDone: (handler: (p: { id: string; code: number | null }) => void) =>
@@ -399,8 +408,8 @@ export const events = {
     listen<SetupProgress>("setup:progress", (e) => handler(e.payload)),
   onSetupDone: (handler: (p: SetupDone) => void): Promise<UnlistenFn> =>
     listen<SetupDone>("setup:done", (e) => handler(e.payload)),
-  onRunnerStderr: (handler: (line: string) => void): Promise<UnlistenFn> =>
-    listen<string>("runner:stderr", (e) => handler(e.payload)),
+  onRunnerStderr: (handler: (payload: RunnerLinePayload) => void): Promise<UnlistenFn> =>
+    listen<RunnerLinePayload>("runner:stderr", (e) => handler(e.payload)),
   onRunnerExit: (handler: (payload: RunnerExitPayload) => void): Promise<UnlistenFn> =>
     listen<RunnerExitPayload>("runner:exit", (e) => handler(e.payload)),
   onDeviceDisconnected: (handler: () => void): Promise<UnlistenFn> =>

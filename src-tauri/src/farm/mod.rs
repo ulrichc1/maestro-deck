@@ -48,14 +48,13 @@ impl session::FarmEvents for AppFarmEvents {
         }
         let _ = self.0.emit("farm://session", &event);
     }
-    fn run_line(&self, _pid: u32, line: &str) {
-        crate::runner::emit_stdout(&self.0, line);
+    fn run_line(&self, pid: u32, line: &str) {
+        crate::runner::emit_stdout(&self.0, pid, line);
     }
     fn run_exit(&self, pid: u32, code: Option<i32>) {
         let app = self.0.clone();
         tokio::spawn(async move {
-            crate::runner::unregister_runner(pid).await;
-            crate::runner::emit_exit(&app, pid, code);
+            crate::runner::finish_remote_runner(&app, pid, code).await;
         });
     }
 }

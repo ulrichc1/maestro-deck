@@ -65,7 +65,12 @@ describe("runOpenFlow", () => {
     await runOpenFlow();
     expect(h.files.get("/ws/login.yaml")).toBe(FLOW);
     expect(useFlowStore.getState().dirty).toBe(false);
-    expect(h.runFlow).toHaveBeenCalledWith("/ws/login.yaml", "com.app", "/ws");
+    expect(h.runFlow).toHaveBeenCalledWith(
+      "/ws/login.yaml",
+      "com.app",
+      "/ws",
+      useRunStore.getState().runId,
+    );
     const s = useRunStore.getState();
     expect(s).toMatchObject({
       running: true,
@@ -121,7 +126,7 @@ describe("runAllFlows", () => {
   it("saves pending edits and runs the folder, gated on the open flow's name", async () => {
     await runAllFlows();
     expect(h.files.get("/ws/login.yaml")).toBe(FLOW);
-    expect(h.runFlow).toHaveBeenCalledWith("/ws", "com.app", "/ws");
+    expect(h.runFlow).toHaveBeenCalledWith("/ws", "com.app", "/ws", useRunStore.getState().runId);
     expect(useRunStore.getState()).toMatchObject({
       runTarget: { path: "/ws", kind: "all" },
       expectedFlow: "Login",

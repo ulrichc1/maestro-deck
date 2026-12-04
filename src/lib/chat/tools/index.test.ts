@@ -191,6 +191,9 @@ describe("Tool registry", () => {
         }
       });
 
+      // The run is tagged with the id its runner events will carry.
+      expect(runFlowMock.mock.lastCall?.[3]).toBe(useRunStore.getState().runId);
+
       // Abort the signal — triggers stopFlow + bounded wait
       ac.abort();
 

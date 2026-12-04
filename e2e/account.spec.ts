@@ -220,7 +220,7 @@ test.describe("cloud invite", () => {
     await expect(app.page.locator(".cm-content")).toContainText("Cart");
     await app.page.getByRole("button", { name: /^Run$/ }).click();
     await app.waitForCall("run_flow");
-    await app.emit("runner:exit", { pid: 4242, code: 0 });
+    await app.runnerExit(0);
   }
 
   test("a first passing run without an account offers one, once", async ({ app, page }) => {
@@ -242,13 +242,13 @@ test.describe("cloud invite", () => {
     await expect(page.locator(".cm-content")).toContainText("Cart");
     await page.getByRole("button", { name: /^Run$/ }).click();
     await app.waitForCall("run_flow");
-    await app.emit("runner:exit", { pid: 4242, code: 1 });
+    await app.runnerExit(1);
     await page.waitForTimeout(2000);
     const invite = page.getByRole("dialog").filter({ hasText: "Run that flow on real devices" });
     await expect(invite).toHaveCount(0);
 
     await page.getByRole("button", { name: /^Run$/ }).click();
-    await app.emit("runner:exit", { pid: 4242, code: 0 });
+    await app.runnerExit(0);
     await invite.getByRole("button", { name: "Not now" }).click();
     await expect(invite).toHaveCount(0);
     await expect(page).toHaveURL(/#\/$/);

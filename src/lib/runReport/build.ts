@@ -42,6 +42,8 @@ export function buildRunReport(
         : "failed";
   return {
     id: ctx.id,
+    ...(ctx.runId ? { runId: ctx.runId } : {}),
+    ...(ctx.deviceId ? { deviceId: ctx.deviceId } : {}),
     kind: ctx.kind,
     status,
     title: ctx.title,

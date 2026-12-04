@@ -39,6 +39,7 @@ async function spawnLocal(path: string, label: string): Promise<void> {
     path,
     useSettingsStore.getState().appId,
     useWorkspaceStore.getState().folderPath,
+    useRunStore.getState().runId,
   );
   useRunStore.getState().setRunning(pid);
   useRunStore.getState().appendLog("system", `[runner started pid ${pid} · ${label}]`);

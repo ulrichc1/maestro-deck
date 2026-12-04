@@ -56,8 +56,8 @@ async function passingRun(app: App, opts: { technical?: boolean } = {}) {
   if (opts.technical) await app.page.getByRole("button", { name: "Technical" }).click();
   await app.page.getByRole("button", { name: /^Run$/ }).click();
   await app.waitForCall("run_flow");
-  for (const line of PASSING_RUN) await app.emit("runner:stdout", line);
-  await app.emit("runner:exit", { pid: 4242, code: 0 });
+  for (const line of PASSING_RUN) await app.runnerLine(line);
+  await app.runnerExit(0);
 }
 
 const review = (app: App) => app.page.getByRole("dialog").filter({ hasText: "Visual regression" });
@@ -172,7 +172,7 @@ test.describe("visual regression", () => {
     await expect(page.locator(".cm-content")).toContainText("Welcome");
     await page.getByRole("button", { name: /^Run$/ }).click();
     await app.waitForCall("run_flow");
-    await app.emit("runner:exit", { pid: 4242, code: 1 });
+    await app.runnerExit(1);
     await expect(page.getByText("Test failed")).toBeVisible();
     await page.waitForTimeout(300);
     expect(await app.calls("compare_screenshots")).toHaveLength(0);
@@ -250,7 +250,7 @@ test.describe("visual regression", () => {
     await page.getByRole("button", { name: "Technical" }).click();
     await page.getByRole("button", { name: /Run all/ }).click();
     await app.waitForCall("run_flow");
-    await app.emit("runner:exit", { pid: 4242, code: 0 });
+    await app.runnerExit(0);
     const [compare] = await app.waitForCall("compare_screenshots_all");
     expect(compare.args).not.toHaveProperty("flowPath");
     await expect(page.getByText("[bank] flows — Login: 1 · Checkout: 1")).toBeVisible();
